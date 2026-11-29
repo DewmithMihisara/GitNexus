@@ -176,6 +176,7 @@ export function createClassExtractor(config: ClassExtractionConfig): ClassExtrac
       name,
       type,
       qualifiedName: buildQualifiedName(node, name) || name,
+      ...(config.isExtension?.(node) ? { extendsExisting: true as const } : {}),
       ...(templateArguments !== undefined ? { templateArguments } : {}),
     };
   };

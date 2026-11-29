@@ -1575,6 +1575,10 @@ const processFileGroupFiles = (
     return;
   }
 
+  // Where each type node was pushed, so a real declaration can replace an
+  // extension of it that came first in the file (the graph keeps the first).
+  const typeNodeSlots = new Map<string, { index: number; extension: boolean }>();
+
   for (const file of files) {
     // Settles the previous file, so every `continue` below still gets checked.
     ownerEdgeGuard.open(file.path);
@@ -2967,7 +2971,7 @@ const processFileGroupFiles = (
         if (definitionProperties !== undefined) Object.assign(methodProps, definitionProperties);
       }
 
-      result.nodes.push({
+      const definitionGraphNode: (typeof result.nodes)[number] = {
         id: nodeId,
         label: nodeLabel,
         properties: mergeCanonicalDefinitionProperties(methodProps, {
@@ -2997,7 +3001,17 @@ const processFileGroupFiles = (
           ...(declaredType !== undefined ? { declaredType } : {}),
           ...(returnShapeProperty ? { fromReturnShape: true, isDetail: true } : {}),
         }),
-      });
+      };
+      const extension = extractedClassSymbol?.extendsExisting === true;
+      const typeSlot = isClassLikeLabel ? typeNodeSlots.get(nodeId) : undefined;
+      if (typeSlot?.extension && !extension) {
+        result.nodes[typeSlot.index] = definitionGraphNode;
+        typeSlot.extension = false;
+      } else if (!(typeSlot && extension)) {
+        if (isClassLikeLabel && !typeSlot)
+          typeNodeSlots.set(nodeId, { index: result.nodes.length, extension });
+        result.nodes.push(definitionGraphNode);
+      }
 
       // Keep actual emitted identities; providers must not reconstruct graph IDs.
       if (nameNode && (nodeLabel === 'Function' || nodeLabel === 'Method')) {

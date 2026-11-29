@@ -1,6 +1,7 @@
 import type { ParsedFile, ScopeId, SymbolDefinition } from 'gitnexus-shared';
 import { isClassLike, populateClassOwnedMembers } from '../../scope-resolution/scope/walkers.js';
 import { isCompanionScope } from './companion-scopes.js';
+import { getKotlinPackageFact } from './package-facts.js';
 
 /** Module-level identity-based marker for companion-promoted Kotlin
  *  method defs (the "this member can only be dispatched through the
@@ -17,9 +18,28 @@ export function isKotlinStaticOnly(def: SymbolDefinition): boolean {
 }
 
 export function populateKotlinOwners(parsed: ParsedFile): void {
+  prefixCollidingTypesWithPackage(parsed);
   populateClassOwnedMembers(parsed);
   populateCompanionMembersOnEnclosingClass(parsed);
   upgradeClassOwnedFunctionsToMethods(parsed);
+}
+
+// A type whose simple name is shared in the file has a package-qualified graph
+// id (app.A.Inner), so its def needs the package to find that node.
+function prefixCollidingTypesWithPackage(parsed: ParsedFile): void {
+  const pkg = getKotlinPackageFact(parsed.filePath);
+  if (pkg?.status !== 'known' || !pkg.packageName) return;
+  const counts = new Map<string, number>();
+  const simpleName = (def: SymbolDefinition) => def.qualifiedName?.split('.').at(-1);
+  for (const def of parsed.localDefs) {
+    const name = isClassLike(def.type) ? simpleName(def) : undefined;
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  for (const def of parsed.localDefs) {
+    const name = isClassLike(def.type) ? simpleName(def) : undefined;
+    if (!name || (counts.get(name) ?? 0) < 2 || def.namespacePrefix) continue;
+    def.namespacePrefix = pkg.packageName;
+  }
 }
 
 /**

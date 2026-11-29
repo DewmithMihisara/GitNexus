@@ -8,6 +8,7 @@ export const swiftClassConfig: ClassExtractionConfig = {
   typeDeclarationNodes: ['class_declaration', 'protocol_declaration'],
   ancestorScopeNodeTypes: ['class_declaration', 'protocol_declaration'],
   qualifiedNodeId: true,
+  isExtension: (node) => node.children.some((child) => child?.text === 'extension'),
   extractType(node) {
     if (node.type === 'protocol_declaration') return 'Interface';
     if (node.type !== 'class_declaration') return undefined;

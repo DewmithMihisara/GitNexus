@@ -4,8 +4,9 @@ import type { LanguageProvider } from '../language-provider.js';
 import type { SyntaxNode } from '../utils/ast-helpers.js';
 import { createClassExtractor } from './generic.js';
 
-// Like qualifiedNodeId, but only for type names declared more than once in the
-// file, so languages with a namespace/package prefix keep their existing ids.
+// Like qualifiedNodeId, but only for simple names shared by different types in
+// the file, so languages with a namespace/package prefix keep their existing ids.
+// Repeated declarations of one type (C# partials) are not a collision.
 export function createCollisionQualifiedClassExtractor(config: ClassExtractionConfig): {
   readonly classExtractor: ClassExtractor;
   readonly resolveContainerTypeOwner: NonNullable<LanguageProvider['resolveContainerTypeOwner']>;
@@ -18,13 +19,14 @@ export function createCollisionQualifiedClassExtractor(config: ClassExtractionCo
     if (!tree) return undefined;
     const cached = collisionsByTree.get(tree);
     if (cached) return cached;
-    const seen = new Set<string>();
+    const owners = new Map<string, string>();
     const collisions = new Set<string>();
     for (const declaration of tree.rootNode.descendantsOfType(config.typeDeclarationNodes)) {
-      const name = base.extract(declaration)?.name;
-      if (name === undefined) continue;
-      if (seen.has(name)) collisions.add(name);
-      seen.add(name);
+      const symbol = base.extract(declaration);
+      if (!symbol) continue;
+      const seen = owners.get(symbol.name);
+      if (seen === undefined) owners.set(symbol.name, symbol.qualifiedName);
+      else if (seen !== symbol.qualifiedName) collisions.add(symbol.name);
     }
     collisionsByTree.set(tree, collisions);
     return collisions;

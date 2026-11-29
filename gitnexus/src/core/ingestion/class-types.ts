@@ -12,6 +12,8 @@ export interface ExtractedClassSymbol {
   qualifiedName: string;
   /** Use the qualified name for this graph ID when the file has a same-name declaration. */
   qualifiedNodeId?: true;
+  /** Adds members to a type declared elsewhere, so its span is not the type's. */
+  extendsExisting?: true;
   templateArguments?: string[];
 }
 
@@ -80,6 +82,7 @@ export interface ClassExtractionConfig {
    *  language whose file IS a type names it from the path. */
   extractName?: (node: SyntaxNode, filePath?: string) => string | undefined;
   extractType?: (node: SyntaxNode) => ClassLikeNodeLabel | undefined;
+  isExtension?: (node: SyntaxNode) => boolean;
   extractScopeSegments?: (node: SyntaxNode) => string[] | null | undefined;
   extractTemplateArguments?: (node: SyntaxNode) => string[] | undefined;
   shouldSkipClassCapture?(
